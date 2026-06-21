@@ -264,10 +264,11 @@ function applyExactEdits(content: string, edits: EditArgs["edits"]): string {
 function buildEditBody(
 	args: EditArgs,
 	beforeContent: string,
+	absolutePath: string,
 	theme: ExtensionContext["ui"]["theme"],
 ): string[] {
 	const proposedContent = applyExactEdits(beforeContent, args.edits)
-	const diff = generateDisplayDiff(beforeContent, proposedContent)
+	const diff = `--- ${absolutePath}\n+++ ${absolutePath}\n${generateDisplayDiff(beforeContent, proposedContent)}`
 	return renderDiff(diff)
 		.split("\n")
 		.map((line) => line || theme.fg("dim", " "))
@@ -279,13 +280,6 @@ function buildWriteBody(args: WriteArgs, theme: ExtensionContext["ui"]["theme"])
 	const hl = highlightCode(args.content, lang)
 	const lineCount = hl.length
 	return [theme.fg("dim", `${lineCount} line${lineCount === 1 ? "" : "s"}`), "", ...hl]
-}
-
-function summarize(args: EditArgs | WriteArgs): string {
-	if ("edits" in args) {
-		return `${args.edits.length} edit block${args.edits.length === 1 ? "" : "s"}`
-	}
-	return `${args.content.split("\n").length} lines`
 }
 
 function bytes(text: string): number {
@@ -429,11 +423,12 @@ export default function guidedApply(pi: ExtensionAPI): void {
 				beforeContent = undefined
 			}
 		}
+		const absolutePath = resolve(ctx.cwd, input.path)
 		const body =
 			kind === "edit"
-				? buildEditBody(input as EditArgs, beforeContent!, theme)
+				? buildEditBody(input as EditArgs, beforeContent!, absolutePath, theme)
 				: buildWriteBody(input as WriteArgs, theme)
-		const title = `${kind}: ${resolve(ctx.cwd, input.path)}`
+		const title = `${kind}: ${absolutePath}`
 
 		const verdict = await ctx.ui.custom<Verdict>((tui, t, _kb, done) => {
 			const review = new GuidedApplyReview(title, body, t)
