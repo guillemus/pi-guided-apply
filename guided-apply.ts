@@ -7,7 +7,6 @@
  * or Cancel.
  *
  * Features:
- * - `/guided-apply` command (or `/guided-apply on|off`) to toggle
  * - `/guided` alias
  * - `--guided-apply` flag to start in guided apply mode
  * - Footer status indicator
@@ -75,7 +74,7 @@ class GuidedApplyReview {
 	private buildHeader(): string[] {
 		const t = this.theme
 		return [
-			t.fg("accent", t.bold(this.title)),
+			t.fg("accent", t.bold(truncatePathLeft(this.title, Math.max(10, this.width - 2)))),
 			t.fg("dim", "─".repeat(Math.max(0, this.width - 2))),
 		]
 	}
@@ -146,7 +145,7 @@ class GuidedApplyReview {
 		const view = this.lines.slice(this.scroll, this.scroll + bodyH)
 
 		const out: string[] = []
-		for (const l of this.headerLines) out.push(truncateToWidth(l, width))
+		for (const l of this.headerLines) out.push(l)
 		for (const l of view) out.push(truncateToWidth(l, width))
 		// pad to fill body height
 		while (out.length < this.headerLines.length + bodyH) out.push("")
@@ -174,6 +173,12 @@ class GuidedApplyReview {
 type DisplayDiffLine = {
 	text: string
 	changed: boolean
+}
+
+function truncatePathLeft(path: string, max: number): string {
+	const len = [...path].length
+	if (len <= max) return path
+	return "..." + path.slice(len - max + 3)
 }
 
 function splitDiffLines(text: string): string[] {
@@ -428,7 +433,7 @@ export default function guidedApply(pi: ExtensionAPI): void {
 			kind === "edit"
 				? buildEditBody(input as EditArgs, beforeContent!, theme)
 				: buildWriteBody(input as WriteArgs, theme)
-		const title = `${kind}: ${input.path}  (${summarize(input as EditArgs | WriteArgs)})`
+		const title = `${kind}: ${resolve(ctx.cwd, input.path)}`
 
 		const verdict = await ctx.ui.custom<Verdict>((tui, t, _kb, done) => {
 			const review = new GuidedApplyReview(title, body, t)
