@@ -1,0 +1,30 @@
+{
+  "name": "pi-guided-apply",
+  "version": "0.1.0",
+  "description": "Guided Apply mode for Pi: review edit/write tool calls, then apply manually, auto-apply, reject, or cancel.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "coding-agent",
+    "human-in-the-loop"
+  ],
+  "pi": {
+    "extensions": [
+      "./guided-apply.ts"
+    ]
+  },
+  "dependencies": {
+    "diff": "^8.0.2"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^0.79.9",
+    "@earendil-works/pi-tui": "^0.79.9",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --target esnext --module esnext --moduleResolution bundler --esModuleInterop --skipLibCheck --types node guided-apply.ts"
+  }
+}
