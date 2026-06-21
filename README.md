@@ -7,9 +7,9 @@ When enabled, Pi still proposes normal `edit` and `write` tool calls, but the to
 You choose:
 
 - **Apply manually** (`Enter`) — edit the file yourself, then Pi sends the current file content back to the agent when small, or an actual diff when large.
-- **Auto-apply** (`a`) — let Pi run the normal `edit`/`write` tool directly. Useful for obvious mechanical changes.
-- **Reject** (`r`) — block the change and ask the agent to revise.
-- **Cancel** (`Esc`) — block the change and wait for your next instruction.
+- **Accept patch** (`a`) — let Pi run the normal `edit`/`write` tool directly. Useful for obvious mechanical changes.
+- **Reject** (`r`) — block the change; you're asked why, and your feedback is sent to the agent.
+- **Cancel** (`Esc`) — block the change; you're asked why, and your feedback is sent to the agent.
 
 ## Requirements
 
@@ -67,7 +67,7 @@ Alias:
 Shortcut:
 
 ```text
-Ctrl+Alt+D
+Ctrl+Shift+A
 ```
 
 Start Pi with Guided Apply enabled:
@@ -76,6 +76,10 @@ Start Pi with Guided Apply enabled:
 pi --guided-apply
 ```
 
+## Review UI
+
+The review screen shows a compact diff: only changed hunks with 15 lines of context before and after, separated by `... N unchanged lines ...`. Scroll with `↑`/`↓`, `Ctrl+U`/`Ctrl+D` (page), or `Home`/`End`.
+
 ## What gets sent back to the agent?
 
 Manual apply:
@@ -83,13 +87,13 @@ Manual apply:
 - If the resulting file is `<= 32KB`, Guided Apply sends the full current file content back to the agent.
 - If larger, it sends the actual diff from before confirmation to after your manual edit.
 
-Auto-apply:
+Accept patch:
 
 - Guided Apply does not add extra context. Pi runs the normal tool and returns the normal tool result.
 
 Reject/cancel:
 
-- No file content is sent. The agent is told the file was not changed.
+- No file content is sent. You're prompted for a reason, and that feedback is sent to the agent along with the rejection.
 
 ## License
 
