@@ -9,7 +9,6 @@
  * Features:
  * - `/guided-apply` command (or `/guided-apply on|off`) to toggle
  * - `/guided` alias
- * - `Ctrl+Alt+D` shortcut to toggle
  * - `--guided-apply` flag to start in guided apply mode
  * - Footer status indicator
  * - System-prompt hint so the agent frames edits as proposals
@@ -40,7 +39,7 @@ type Verdict = "manual" | "autoApply" | "rejected" | "cancelled";
  * Scrollable review component showing a proposed edit/write with syntax
  * highlighting and a yes/no prompt. Returns a verdict via `done`.
  */
-class DetachedReview {
+class GuidedApplyReview {
 	private lines: string[];
 	private scroll = 0;
 	private headerLines: string[];
@@ -247,7 +246,7 @@ async function buildAppliedResult(kind: "edit" | "write", input: EditArgs | Writ
 	try {
 		actualContent = await readFile(filePath, "utf8");
 	} catch (error) {
-		return `User confirmed they applied the ${kind} to ${input.path} manually, but detached mode could not read the file afterwards: ${String(error)}. Treat the ${kind} as applied, but reread the file if needed.`;
+		return `User confirmed they applied the ${kind} to ${input.path} manually, but Guided Apply could not read the file afterwards: ${String(error)}. Treat the ${kind} as applied, but reread the file if needed.`;
 	}
 
 	const lang = getLanguageFromPath(input.path) ?? "text";
@@ -257,10 +256,10 @@ async function buildAppliedResult(kind: "edit" | "write", input: EditArgs | Writ
 
 	if (beforeContent !== undefined) {
 		const diff = generateDisplayDiff(beforeContent, actualContent);
-		return `User confirmed they applied the ${kind} to ${input.path} manually. The file is ${bytes(actualContent)} bytes, so detached mode is sending the actual diff from before confirmation instead of the full file:\n\n\`\`\`diff\n${diff}\n\`\`\``;
+		return `User confirmed they applied the ${kind} to ${input.path} manually. The file is ${bytes(actualContent)} bytes, so Guided Apply is sending the actual diff from before confirmation instead of the full file:\n\n\`\`\`diff\n${diff}\n\`\`\``;
 	}
 
-	return `User confirmed they applied the ${kind} to ${input.path} manually. The file is ${bytes(actualContent)} bytes, so detached mode did not send the full file. Reread ${input.path} if you need exact current content.`;
+	return `User confirmed they applied the ${kind} to ${input.path} manually. The file is ${bytes(actualContent)} bytes, so Guided Apply did not send the full file. Reread ${input.path} if you need exact current content.`;
 }
 
 export default function guidedApply(pi: ExtensionAPI): void {
@@ -312,10 +311,6 @@ export default function guidedApply(pi: ExtensionAPI): void {
 		handler: async (args, ctx) => handleToggleCommand(args, ctx),
 	});
 
-	pi.registerShortcut(Key.ctrlAlt("d"), {
-		description: "Toggle detached mode",
-		handler: async (ctx) => toggle(ctx),
-	});
 
 	// Hint the agent that Guided Apply is active.
 	pi.on("before_agent_start", async () => {
@@ -382,7 +377,7 @@ Behavior:
 		const title = `${kind}: ${input.path}  (${summarize(input as EditArgs | WriteArgs)})`;
 
 		const verdict = await ctx.ui.custom<Verdict>((tui, t, _kb, done) => {
-			const review = new DetachedReview(title, body, t);
+			const review = new GuidedApplyReview(title, body, t);
 			review.onDone = (v) => done(v);
 			const tty = process.stdout as { rows?: number };
 			review.setHeight(tty.rows ?? 24);
