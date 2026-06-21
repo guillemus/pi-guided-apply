@@ -386,6 +386,11 @@ export default function guidedApply(pi: ExtensionAPI): void {
 		handler: async (args, ctx) => handleToggleCommand(args, ctx),
 	})
 
+	pi.registerShortcut("ctrl+shift+a", {
+		description: "Toggle Guided Apply mode",
+		handler: async (ctx) => toggle(ctx),
+	})
+
 	async function askForReason(ctx: ExtensionContext, title: string): Promise<string> {
 		return (await ctx.ui.input(title, "Tell the agent what to change")) ?? "No reason given."
 	}
