@@ -3,7 +3,7 @@
  *
  * Human-in-the-loop apply mode for Pi. When enabled, `edit` and `write`
  * tool calls are intercepted before execution: the proposed change is shown
- * in a review UI, then the human chooses Apply manually, Auto-apply, Reject,
+ * in a review UI, then the human chooses Apply manually, Accept patch, Reject,
  * or Cancel.
  *
  * Features:
@@ -29,22 +29,22 @@ import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 const STATE_KEY = "guided-apply"
 const CONTEXT_MESSAGE = `[GUIDED APPLY ACTIVE]
-You are in Guided Apply mode. Your edit and write tool calls will be shown to the user for review. The user chooses Apply manually, Auto-apply, Reject, or Cancel.
+You are in Guided Apply mode. Your edit and write tool calls will be shown to the user for review. The user chooses Apply manually, Accept patch, Reject, or Cancel.
 
 Behavior:
 - Call edit/write exactly as you normally would to propose a change.
-- The review UI offers: Apply manually, Auto-apply, Reject, Cancel.
+- The review UI offers: Apply manually, Accept patch, Reject, Cancel.
 - On manual apply, the tool result includes the current file content or actual diff after the user's edits.
-- On auto-apply, Pi runs the normal edit/write tool directly.
+- On accept patch, Pi runs the normal edit/write tool directly.
 - On reject/cancel, do not assume the file changed; ask what to adjust or propose a revised edit.
 - You may still use read, bash, grep, find, ls freely.`
 const MAX_FULL_FILE_CONTEXT_BYTES = 32 * 1024
-const DIFF_CONTEXT_LINES = 15
+const DIFF_CONTEXT_LINES = 10
 
 type EditArgs = { path: string; edits: Array<{ oldText: string; newText: string }> }
 type WriteArgs = { path: string; content: string }
 
-type Verdict = "manual" | "autoApply" | "rejected" | "cancelled"
+type Verdict = "manual" | "acceptPatch" | "rejected" | "cancelled"
 
 /**
  * Scrollable review component showing a proposed edit/write with syntax
@@ -86,7 +86,7 @@ class GuidedApplyReview {
 			t.fg("dim", "─".repeat(Math.max(0, this.width - 2))),
 			[
 				t.fg("success", "Enter") + t.fg("muted", "= apply manually"),
-				t.fg("warning", "a") + t.fg("muted", "= auto-apply"),
+				t.fg("warning", "a") + t.fg("muted", "= accept patch"),
 				t.fg("error", "r") + t.fg("muted", "= reject"),
 				t.fg("dim", "Esc=cancel"),
 				t.fg("dim", "↑↓/Ctrl+U/Ctrl+D scroll"),
@@ -98,7 +98,7 @@ class GuidedApplyReview {
 		if (matchesKey(data, Key.enter)) {
 			this.onDone?.("manual")
 		} else if (data === "a" || data === "A") {
-			this.onDone?.("autoApply")
+			this.onDone?.("acceptPatch")
 		} else if (data === "r" || data === "R") {
 			this.onDone?.("rejected")
 		} else if (matchesKey(data, Key.escape)) {
@@ -199,9 +199,11 @@ function compactDiffLines(lines: DisplayDiffLine[]): string[] {
 	}
 
 	const out: string[] = []
+	let previousEnd = 0
 	for (const range of ranges) {
-		if (out.length > 0) out.push("     ...")
+		if (out.length > 0) out.push(`     ... ${range.start - previousEnd} unchanged lines ...`)
 		out.push(...lines.slice(range.start, range.end).map((line) => line.text))
+		previousEnd = range.end
 	}
 	return out
 }
@@ -447,7 +449,7 @@ export default function guidedApply(pi: ExtensionAPI): void {
 				reason: await buildAppliedResult(kind, input, ctx.cwd, beforeContent),
 			}
 		}
-		if (verdict === "autoApply") {
+		if (verdict === "acceptPatch") {
 			return
 		}
 		if (verdict === "rejected") {
